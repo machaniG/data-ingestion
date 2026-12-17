@@ -10,15 +10,20 @@ Note: (Sign up for a free TomTom Developer API key—2,500 free calls/day—and 
 import os
 from datetime import datetime, timezone
 import dlt
-from ingestion.utils import get_retry_session, validate_or_quarantine
-from ingestion.contracts.contracts import TrafficFlowContract
+from ingestion.utils import get_retry_session
+from ingestion.validation import validate_or_quarantine
+from ingestion.validation.contracts import TrafficFlowContract
 
 TOMTOM_FLOW_URL = (
     "https://api.tomtom.com/traffic/services/4/flowSegmentData/relative/10/json"
 )
 
 
-def raw_live_traffic_flow(checkpoints: list[dict], api_key: str | None = None):
+def raw_live_traffic_flow(
+    checkpoints: list[dict],
+    api_key: str | None = None,
+    observed_at: datetime | None = None,
+):
     """
     Polls real-time traffic speeds & travel times across key Berlin delivery corridors
     and writes snapshots into an Apache Iceberg table in GCS.
@@ -26,6 +31,11 @@ def raw_live_traffic_flow(checkpoints: list[dict], api_key: str | None = None):
     key = api_key or os.environ["TOMTOM_API_KEY"]
     session = get_retry_session()
     ingested_at = datetime.now(timezone.utc).isoformat()
+    observed_at = observed_at or datetime.now(timezone.utc).replace(
+        minute=0,
+        second=0,
+        microsecond=0,
+    )
 
     for cp in checkpoints:
         params = {
@@ -47,6 +57,7 @@ def raw_live_traffic_flow(checkpoints: list[dict], api_key: str | None = None):
 
         yield {
             "checkpoint_id": cp["checkpoint_id"],
+            "observed_at": observed_at.isoformat(),
             "district": cp["district"],
             "lat": cp["lat"],
             "lon": cp["lon"],
@@ -66,18 +77,23 @@ def raw_live_traffic_flow(checkpoints: list[dict], api_key: str | None = None):
     write_disposition="append",
     table_format="iceberg",
     columns=TrafficFlowContract,
-    schema_contract={"data_type": "freeze"},
+    schema_contract={"data_type": "evolve"},
 )
 
 def fetch_live_traffic_flow(
     checkpoints: list[dict], 
     api_key: str | None = None,
     quarantine_bucket: list[dict] | None = None,
+    telemetry_bucket: list[dict] | None = None,
+    run_id: str | None = None,
+    watermark: datetime | None = None,
 ):
    bucket = quarantine_bucket if quarantine_bucket is not None else []
    yield from validate_or_quarantine(
-      rows = raw_live_traffic_flow(checkpoints, api_key),
+      rows=raw_live_traffic_flow(checkpoints, api_key, observed_at=watermark),
       contract=TrafficFlowContract,
-      source_name ="hourly_traffic",
-      quarantine_bucket = bucket,
+      source_name="live_traffic_flow",
+      quarantine_bucket=bucket,
+      telemetry_bucket=telemetry_bucket,
+      run_id=run_id,
    ) 

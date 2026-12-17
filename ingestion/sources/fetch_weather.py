@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 import dlt
-from ingestion.utils import get_retry_session, validate_or_quarantine
-from ingestion.contracts.contracts import WeatherContract
+from ingestion.utils import get_retry_session
+from ingestion.validation import validate_or_quarantine
+from ingestion.validation.contracts import WeatherContract
 
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -43,11 +44,10 @@ def _raw_open_meteo_rows(locations: list[dict], past_days: int, forecast_days: i
 
 @dlt.resource(
     table_name="hourly_weather",
-    write_disposition="merge",
-    primary_key=["zone_id", "timestamp"],
+    write_disposition="append",
     table_format="iceberg",
     columns=WeatherContract,
-    schema_contract={"data_type": "freeze"},
+    schema_contract={"data_type": "evolve"},
 )
 
 def fetch_open_meteo_weather(
@@ -55,6 +55,8 @@ def fetch_open_meteo_weather(
     past_days: int = 2,
     forecast_days: int = 7,
     quarantine_bucket: list[dict] | None = None,
+    telemetry_bucket: list[dict] | None = None,
+    run_id: str | None = None,
 ):
     bucket = quarantine_bucket if quarantine_bucket is not None else []
     yield from validate_or_quarantine(
@@ -62,4 +64,6 @@ def fetch_open_meteo_weather(
         contract=WeatherContract,
         source_name="hourly_weather",
         quarantine_bucket=bucket,
+        telemetry_bucket=telemetry_bucket,
+        run_id=run_id,
     )

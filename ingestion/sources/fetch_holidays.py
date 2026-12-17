@@ -1,8 +1,10 @@
 # # Nager.Date dlt resource
 from datetime import datetime, timezone
 import dlt
-from ingestion.utils import get_retry_session, validate_or_quarantine
-from ingestion.contracts.contracts import HolidayContract
+from ingestion.utils import get_retry_session
+from ingestion.validation import validate_or_quarantine
+from ingestion.validation.contracts import HolidayContract
+from ingestion.validation.quarantine import StructuralValidationError
 
 NAGER_HOLIDAYS_URL = "https://date.nager.at/api/v3/PublicHolidays"
 
@@ -17,7 +19,12 @@ def raw_german_holidays(years: list[int]):
         response = session.get(url, timeout=15)
         response.raise_for_status()
 
-        for holiday in response.json():
+        payload = response.json()
+        if not isinstance(payload, list):
+            raise StructuralValidationError(
+                f"Nager.Date response for {year} must be a list of holiday records"
+            )
+        for holiday in payload:
             holiday["_ingested_at"] = ingested_at
             yield holiday
 
@@ -26,17 +33,21 @@ def raw_german_holidays(years: list[int]):
     write_disposition="replace",
     table_format="iceberg", 
     columns=HolidayContract,
-    schema_contract={"data_type": "freeze"},  # Blocks breaking type drift at ingestion
+    schema_contract={"data_type": "evolve"},
 )
 
 def fetch_german_holidays(
-        years: list[int],
-        quarantine_bucket: list[dict] | None = None,
+    years: list[int],
+    quarantine_bucket: list[dict] | None = None,
+    telemetry_bucket: list[dict] | None = None,
+    run_id: str | None = None,
 ):
     bucket = quarantine_bucket if quarantine_bucket is not None else []
     yield from validate_or_quarantine(
-        rows = raw_german_holidays(years),
+        rows=raw_german_holidays(years),
         contract=HolidayContract,
-        source_name ="holidays",
-        quarantine_bucket = bucket,
+        source_name="public_holidays",
+        quarantine_bucket=bucket,
+        telemetry_bucket=telemetry_bucket,
+        run_id=run_id,
     ) 
