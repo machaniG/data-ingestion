@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: stg_holidays
+    columns:
+      - name: date
+        data_tests: 
+          - not_null
+          - unique
+
+  - name: stg_weather
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [zone_id, forecast_hour]
+    columns:
+      - name: zone_id
+        data_tests: 
+          - not_null
+      - name: forecast_hour
+        data_tests: 
+          - not_null
+
+  - name: stg_airbnb_listing
+    columns:
+      - name: id
+        data_tests: 
+          - not_null
+          - unique
+      - name: neighbourhood_group_cleansed
+        data_tests: 
+          - not_null
+
+  - name: stg_airbnb_calendar
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [listing_id, stay_date]
+
+  - name: stg_autobahn
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [event_id, snapshot_date]
+
+  - name: stg_traffic
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [checkpoint_id, observed_hour]

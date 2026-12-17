@@ -1,0 +1,170 @@
+version: 2
+
+models:
+  - name: fct_corridor_routing
+    description: "Hourly urban delivery corridor congestion joined with Autobahn closures and district demand surge tiers to trigger dynamic re-routing."
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "marketplace-ops-data"
+        pii: false
+        sla_tier: "tier-1"
+        domain: "last-mile-logistics"
+    data_tests:
+      - elementary.volume_anomalies:
+          arguments:
+            timestamp_column: observed_hour
+            time_bucket:
+              period: hour
+              count: 1
+          config:
+            tags: ["observability"]
+      - elementary.column_anomalies:
+          arguments:
+            column_anomalies:
+              - null_count
+              - average
+            timestamp_column: observed_hour
+          config:
+            tags: ["observability"]
+    columns:
+      - name: checkpoint_id
+        data_type: string
+        description: "Monitored Berlin road traffic sensor checkpoint identifier."
+        data_tests: 
+          - not_null
+      - name: district
+        data_type: string
+        description: "Berlin administrative borough (Bezirk)."
+        data_tests: 
+          - not_null
+      - name: observed_date
+        data_type: date
+        description: "Calendar date of the traffic observation (partition key)."
+        data_tests: 
+          - not_null
+      - name: observed_hour
+        data_type: timestamp
+        description: "Hourly truncated UTC timestamp of the traffic and corridor snapshot."
+        data_tests: 
+          - not_null
+      - name: current_speed_kmph
+        data_type: int64
+        description: "Live measured vehicle speed in kilometers per hour."
+      - name: free_flow_speed_kmph
+        data_type: int64
+        description: "Expected uncongested baseline speed in kilometers per hour."
+      - name: delay_minutes
+        data_type: float64
+        description: "Travel time penalty in minutes compared to free-flow baseline."
+      - name: congestion_ratio
+        data_type: float64
+        description: "Normalized slowdown ratio (0.0 = free flow, >= 0.40 = severe congestion)."
+      - name: is_road_closed
+        data_type: bool
+        description: "True if TomTom reports a full road closure at the checkpoint."
+      - name: berlin_ring_closures
+        data_type: int64
+        description: "Count of active closures on the district's primary feeding Autobahn corridor."
+      - name: district_demand_tier
+        data_type: string
+        description: "Forecasted delivery order surge tier (LOW, MEDIUM, HIGH, CRITICAL) for the district and hour."
+      - name: order_surge_index
+        data_type: float64
+        description: "Composite delivery demand surge index joined from fct_zone_demand_forecast."
+      - name: reroute_recommended
+        data_type: bool
+        description: "Operational decision flag triggering dynamic delivery re-routing due to closures, severe congestion, or high-surge slowdowns."
+        data_tests: 
+          - not_null
+
+# Centralized, governed business KPIs
+semantic_models:
+  - name: corridor_routing_sm
+    model: ref('fct_corridor_routing')
+    defaults:
+      agg_time_dimension: observed_date
+    entities:
+      - name: corridor_observation
+        type: primary
+        expr: "CONCAT(checkpoint_id, '|', CAST(observed_hour AS STRING))"
+    dimensions:
+      - name: observed_date
+        type: time
+        expr: observed_date
+        type_params:
+          time_granularity: day
+      - name: district
+        type: categorical
+        expr: district
+      - name: district_demand_tier
+        type: categorical
+        expr: district_demand_tier
+    measures:
+      - name: total_delay_minutes
+        agg: sum
+        expr: delay_minutes
+      - name: avg_corridor_delay_minutes
+        agg: average
+        expr: delay_minutes
+      - name: avg_congestion_ratio
+        agg: average
+        expr: congestion_ratio
+      - name: reroute_alert_count
+        agg: sum
+        expr: "CAST(reroute_recommended AS INT64)"
+      - name: total_corridor_observations
+        agg: count
+        expr: checkpoint_id
+
+metrics:
+  - name: reroute_alert_count
+    label: "Re-Route Alerts"
+    description: "Number of corridor observations that triggered a re-route."
+    type: simple
+    type_params:
+      measure: reroute_alert_count
+
+  - name: total_corridor_observations
+    label: "Corridor Observations"
+    description: "Total hourly corridor observations."
+    type: simple
+    type_params:
+      measure: total_corridor_observations
+
+  - name: dynamic_reroute_trigger_rate
+    label: "Dynamic Re-Route Trigger Rate (%)"
+    description: "Percentage of hourly corridor checks where severe congestion or high surge demand triggered an active delivery re-route."
+    type: ratio
+    type_params:
+      numerator: reroute_alert_count
+      denominator: total_corridor_observations
+    config:
+      meta:
+        owner: "marketplace-ops-data"
+        certified: true
+
+  - name: mean_corridor_delay_mins
+    label: "Mean Corridor Delay (Minutes)"
+    description: "Average travel time penalty in minutes compared to free-flow baseline across Berlin delivery checkpoints."
+    type: simple
+    type_params:
+      measure: avg_corridor_delay_minutes
+    config:
+      meta:
+        owner: "marketplace-ops-data"
+        certified: true
+
+  - name: high_surge_delay_minutes
+    label: "High-Surge Delay Minutes"
+    description: "Total delay minutes accumulated specifically during HIGH or CRITICAL delivery demand windows."
+    type: simple
+    type_params:
+      measure: total_delay_minutes
+    filter: |
+      {{ Dimension('corridor_observation__district_demand_tier') }} IN ('HIGH', 'CRITICAL')
+    config:
+      meta:
+        owner: "marketplace-ops-data"
+        certified: true

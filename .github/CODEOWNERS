@@ -1,0 +1,12 @@
+# Default code owner for repository
+* @machaniG
+
+# Governance policies & Terraform compliance rules require Data Governance sign-off
+/governance/ @machaniG
+
+# Ingestion Pydantic contracts & PII sanitizers require Data Engineering review
+/ingestion/validation/ @machaniG
+/ingestion/monitoring/ @machaniG
+
+# Certified Semantic Layer metrics & enforced gold mart contracts
+/dbt/models/marts/ @machaniG

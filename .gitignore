@@ -1,0 +1,45 @@
+# Local configuration and credentials
+.dlt/
+.env
+.env.*
+!.env.example
+gcp_key.json
+*service-account*.json
+*service_account*.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build and package artifacts
+build/
+dist/
+*.egg-info/
+
+# Test, lint, and coverage caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+
+# dbt-generated files and local settings
+/dbt/target/
+/dbt/dbt_packages/
+/dbt/logs/
+/dbt/.user.yml
+
+# Operating-system files
+.DS_Store
+Thumbs.db

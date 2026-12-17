@@ -1,0 +1,129 @@
+version: 2
+
+models:
+  - name: fct_zone_demand_forecast
+    description: "Hourly Berlin district delivery order surge forecast combining transient visitor occupancy, public holidays, and weather friction."
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "marketplace-demand-data"
+        pii: false
+        sla_tier: "tier-1"
+    data_tests:
+      - elementary.volume_anomalies:
+          arguments:
+            timestamp_column: observed_hour
+            time_bucket:
+              period: hour
+              count: 1
+          config:
+            tags: ["observability"]
+      - elementary.column_anomalies:
+          arguments:
+            column_anomalies:
+              - null_count
+              - average
+            timestamp_column: observed_hour
+          config:
+            tags: ["observability"]
+    columns:
+      - name: district
+        data_type: string
+        description: "Berlin administrative borough (Bezirk)."
+        data_tests: 
+          - not_null
+      - name: forecast_date
+        data_type: date
+        description: "Calendar date of the demand forecast (partition key)."
+        data_tests: 
+          - not_null
+      - name: forecast_hour
+        data_type: timestamp
+        description: "Hourly Europe/Berlin timestamp of the demand forecast."
+        data_tests: 
+          - not_null
+      - name: occupied_visitor_beds
+        data_type: int64
+        description: "Total overnight guest beds booked (available = false) in the district on that date."
+      - name: occupancy_rate
+        data_type: float64
+        description: "Share of district short-term rental listings booked on that date (0.0 to 1.0)."
+      - name: is_berlin_holiday
+        data_type: bool
+        description: "True if the date is an official German nationwide or Berlin (DE-BE) public holiday."
+      - name: temperature_2m
+        data_type: float64
+        description: "Hourly air temperature in degrees Celsius."
+      - name: precipitation_mm
+        data_type: float64
+        description: "Hourly precipitation in millimeters."
+      - name: order_surge_index
+        data_type: float64
+        description: "Composite delivery demand index weighting occupied visitor beds by rain, cold weather, and holiday multipliers."
+      - name: surge_tier
+        data_type: string
+        description: "Categorical delivery demand tier: LOW, MEDIUM, HIGH, or CRITICAL."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+semantic_models:
+  - name: zone_demand_forecast_sm
+    model: ref('fct_zone_demand_forecast')
+    defaults:
+      agg_time_dimension: forecast_date
+    entities:
+      - name: forecast_record
+        type: primary
+        expr: "CONCAT(district, '|', CAST(forecast_hour AS STRING))"
+    dimensions:
+      - name: forecast_date
+        type: time
+        expr: forecast_date
+        type_params:
+          time_granularity: day
+      - name: district
+        type: categorical
+        expr: district
+      - name: is_berlin_holiday
+        type: categorical
+        expr: is_berlin_holiday
+      - name: surge_tier
+        type: categorical
+        expr: surge_tier
+    measures:
+      - name: total_occupied_visitor_beds
+        agg: sum
+        expr: occupied_visitor_beds
+      - name: avg_visitor_occupancy_rate
+        agg: average
+        expr: occupancy_rate
+      - name: avg_order_surge_index
+        agg: average
+        expr: order_surge_index
+
+# governed metrics
+metrics:
+  - name: avg_district_occupancy_rate
+    label: "Average Visitor Occupancy Rate (%)"
+    description: "Mean share of booked short-term rental beds across Berlin districts."
+    type: simple
+    type_params:
+      measure: avg_visitor_occupancy_rate
+    config:
+      meta:
+        owner: "marketplace-demand-data"
+        certified: true
+
+  - name: peak_order_surge_index
+    label: "Mean Delivery Order Surge Index"
+    description: "Composite demand pressure index combining transient visitor density, rain/cold weather, and public holidays."
+    type: simple
+    type_params:
+      measure: avg_order_surge_index
+    config:
+      meta:
+        owner: "marketplace-demand-data"
+        certified: true

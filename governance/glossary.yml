@@ -1,0 +1,24 @@
+# glossary.yml — Business terminology
+# Defines business concepts consistently across your platform
+# Shared Vocabulary & Certified KPIs): Defines business terms (Order Surge Index, Traffic Congestion Ratio) for analysts, product managers, and BI consumers—and grows frequently as new metrics are added.
+
+glossary:
+  - term: Traffic Congestion Ratio
+    domain: mobility
+    definition: Normalized slowdown metric calculated as 1 - (current_speed_kmph / free_flow_speed_kmph). Values >= 0.40 indicate severe gridlock.
+    certified_metric: mean_corridor_delay_mins
+
+  - term: Dynamic Re-Route Trigger Rate
+    domain: mobility
+    definition: Percentage of hourly checkpoint observations where road closures, severe congestion, or high-surge demand slowdowns recommend courier re-routing.
+    certified_metric: dynamic_reroute_trigger_rate
+
+  - term: Accommodation Occupancy Rate
+    domain: accommodation
+    definition: Share of active short-term rental listings booked (available = false) on a given calendar date per Berlin district.
+    certified_metric: avg_district_occupancy_rate
+
+  - term: Order Surge Index
+    domain: accommodation
+    definition: Composite delivery demand pressure score combining occupied visitor bed density with rain, cold-temperature, and public holiday multipliers.
+    certified_metric: peak_order_surge_index

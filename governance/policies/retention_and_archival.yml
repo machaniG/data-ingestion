@@ -1,0 +1,32 @@
+# retention.yml — Retention requirements
+# Defines how long different categories of data should be retained.
+# example project policies, not universal legal retention periods. Actual periods should be justified by purpose, source terms and applicable law.
+policy_id: GOV-002
+title: Data Retention & Compliance Archival Policy
+owner: data_governance_lead
+storage_region: europe-west3
+
+retention_policies:
+  - category: raw_source_data
+    storage_target: gcs_iceberg_lakehouse
+    description: Original validated Iceberg snapshots landed in GCS.
+    retention_days: 30
+    immutable_archive: false
+
+  - category: operational_logs
+    storage_target: gcs_compliance_archive
+    description: Pipeline execution metadata (ingestion_runs) stored in WORM-locked archive bucket.
+    retention_days: 35
+    immutable_archive: true
+
+  - category: quarantined_records
+    storage_target: gcs_compliance_archive
+    description: Sanitized rejected ingestion records (ingestion_quarantine) retained for root-cause audit.
+    retention_days: 35
+    immutable_archive: true
+
+  - category: analytical_data
+    storage_target: bigquery_analytics_marts
+    description: Partitioned gold marts (fct_corridor_routing, fct_zone_demand_forecast).
+    retention_days: 40
+    immutable_archive: false

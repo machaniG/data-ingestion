@@ -1,0 +1,50 @@
+name: Legacy ingestion fallback
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Select pipeline group or single source to run manually"
+        required: true
+        type: choice
+        default: "manual_context"
+        options:
+          - manual_context
+          - holidays
+          - airbnb_listings
+          - airbnb_calendar
+          - traffic
+          - weather
+          - autobahn
+          - all
+
+jobs:
+  ingest-iceberg:
+    if: ${{ vars.ENABLE_LEGACY_INGESTION == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      DESTINATION__FILESYSTEM__BUCKET_URL: ${{ secrets.GCS_BUCKET_URL }}
+      TOMTOM_API_KEY: ${{ secrets.TOMTOM_API_KEY }}
+      GCP_SA_JSON: ${{ secrets.GCP_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install package
+        run: pip install -e .
+
+      - name: Determine ingestion targets
+        id: select-targets
+        run: |
+          echo "TARGETS=${{ github.event.inputs.targets }}" >> "$GITHUB_OUTPUT"
+
+      - name: Run dlt Iceberg ingestion to GCS
+        run: |
+          echo "$GCP_SA_JSON" > gcp_key.json
+          export GOOGLE_APPLICATION_CREDENTIALS="$PWD/gcp_key.json"
+          python -m ingestion.cli --targets ${{ steps.select-targets.outputs.TARGETS }}
+          rm -f gcp_key.json

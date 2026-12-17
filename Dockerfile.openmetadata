@@ -1,0 +1,18 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements-openmetadata.txt ./
+RUN pip install --no-cache-dir -r requirements-openmetadata.txt
+
+COPY scripts/openmetadata_sync.py ./
+
+RUN OPENMETADATA_HOST=https://openmetadata.invalid/api \
+    OPENMETADATA_JWT_TOKEN=build-validation-token \
+    GCP_PROJECT_ID=build-validation-project \
+    AIRFLOW_HOST=https://composer.invalid \
+    DBT_ARTIFACTS_BUCKET=build-validation-bucket \
+    DBT_ARTIFACTS_PREFIX=build-validation/run \
+    python /app/openmetadata_sync.py --validate-only
+
+ENTRYPOINT ["python", "/app/openmetadata_sync.py"]

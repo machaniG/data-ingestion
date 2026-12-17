@@ -1,0 +1,248 @@
+version: 2
+
+sources:
+  - name: raw_iceberg
+    database: "{{ env_var('GCP_PROJECT_ID') }}"
+    schema: raw_external
+    description: "GCS Apache Iceberg tables mounted as BigLake External Tables in BigQuery."
+    config:
+      meta:
+        owner: "data-engineering"
+        storage_tier: "gcs-iceberg"
+        pii_classification: "non-pii"
+
+    tables:
+      - name: live_traffic_flow
+        description: "Real-time urban traffic flow speed and travel-time telemetry polled from TomTom Traffic API across Berlin checkpoints."
+        config:
+          loaded_at_field: _ingested_at
+          freshness:
+            warn_after: { count: 2, period: hour }
+            error_after: { count: 4, period: hour }
+          meta:
+            upstream_api: "TomTom Traffic Flow Segment API"
+            cadence: "hourly"
+        columns:
+          - name: checkpoint_id
+            description: "Unique identifier of the monitored Berlin road checkpoint."
+          - name: observed_at
+            description: "Stable scheduled observation timestamp used as the retry-safe source record key."
+          - name: district
+            description: "Berlin administrative district (Bezirk) containing the checkpoint."
+          - name: lat
+            description: "WGS84 latitude of the traffic sensor point."
+          - name: lon
+            description: "WGS84 longitude of the traffic sensor point."
+          - name: road_class
+            description: "TomTom Functional Road Class (FRC0 = highway to FRC7 = local road)."
+          - name: current_speed_kmph
+            description: "Measured live vehicle speed in kilometers per hour."
+          - name: free_flow_speed_kmph
+            description: "Expected uncongested baseline speed in kilometers per hour."
+          - name: current_travel_time_sec
+            description: "Measured travel time across the road segment in seconds."
+          - name: free_flow_travel_time_sec
+            description: "Baseline travel time under free-flow conditions in seconds."
+          - name: congestion_ratio
+            description: "Normalized slowdown ratio calculated as 1 - (current_speed / free_flow_speed)."
+          - name: road_closure
+            description: "Boolean flag indicating whether the road segment is completely closed."
+          - name: confidence
+            description: "TomTom measurement confidence score between 0.0 and 1.0."
+          - name: _ingested_at
+            description: "UTC timestamp when the record was ingested by dlt into GCS Iceberg."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."
+
+      - name: hourly_weather
+        description: "Hourly historical and forecast meteorological observations polled from Open-Meteo for Berlin and southern A10 logistics hubs."
+        config:
+          loaded_at_field: _ingested_at
+          freshness:
+            warn_after: { count: 2, period: hour }
+            error_after: { count: 6, period: hour }
+          meta:
+            upstream_api: "Open-Meteo Forecast API"
+            cadence: "hourly"
+        columns:
+          - name: zone_id
+            description: "Target meteorological zone identifier (e.g., berlin_center, berlin_south_a10)."
+          - name: latitude
+            description: "WGS84 latitude of the weather grid coordinate."
+          - name: longitude
+            description: "WGS84 longitude of the weather grid coordinate."
+          - name: timestamp
+            description: "Local Europe/Berlin hourly forecast timestamp."
+          - name: temperature_2m
+            description: "Air temperature at 2 meters above ground in degrees Celsius."
+          - name: precipitation_mm
+            description: "Total hourly precipitation (rain + snow water equivalent) in millimeters."
+          - name: rain_mm
+            description: "Hourly liquid rainfall in millimeters."
+          - name: snowfall_cm
+            description: "Hourly snowfall depth in centimeters."
+          - name: wind_speed_10m
+            description: "Wind speed at 10 meters height in kilometers per hour."
+          - name: weather_code
+            description: "WMO standard numeric weather interpretation code."
+          - name: _ingested_at
+            description: "UTC timestamp when the weather batch was ingested into GCS Iceberg."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."
+
+      - name: autobahn_events
+        description: "Daily highway roadworks, full closures, and traffic warnings for Berlin/Brandenburg Autobahn corridors (A10, A100, A113, A115)."
+        config:
+          loaded_at_field: _ingested_at
+          freshness:
+            warn_after: { count: 26, period: hour }
+            error_after: { count: 48, period: hour }
+          meta:
+            upstream_api: "Autobahn GmbH App API (bund.dev)"
+            cadence: "daily"
+        columns:
+          - name: event_id
+            description: "Unique Autobahn GmbH event identifier."
+          - name: road_id
+            description: "German federal motorway identifier (e.g., A10, A100, A113, A115)."
+          - name: event_type
+            description: "Category of highway disruption: roadworks, closure, or warning."
+          - name: snapshot_date
+            description: "UTC date of the scheduled Autobahn snapshot; repeated events deduplicate within this date."
+          - name: title
+            description: "Short headline summarizing the affected highway junction or stretch."
+          - name: subtitle
+            description: "Secondary route direction or junction detail."
+          - name: is_blocked
+            description: "Boolean flag indicating full carriageway blockage."
+          - name: start_timestamp
+            description: "Reported start timestamp of the highway event."
+          - name: lat
+            description: "WGS84 latitude of the highway event."
+          - name: lon
+            description: "WGS84 longitude of the highway event."
+          - name: description
+            description: "Concatenated operational notice text from Autobahn GmbH."
+          - name: _ingested_at
+            description: "UTC timestamp when the Autobahn snapshot was ingested."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."
+
+      - name: public_holidays
+        description: "Official German federal and state public holidays from Nager.Date API."
+        config:
+          meta:
+            upstream_api: "Nager.Date Public Holidays API v3"
+            cadence: "manual"
+        columns:
+          - name: date
+            description: "Calendar date of the public holiday."
+          - name: localName
+            description: "Official German name of the holiday (e.g., Tag der Deutschen Einheit)."
+          - name: name
+            description: "English name of the public holiday."
+          - name: countryCode
+            description: "ISO 3166-1 alpha-2 country code (DE)."
+          - name: global
+            description: "Boolean flag indicating whether the holiday applies nationwide across all German states."
+          - name: counties
+            description: "JSON array of ISO 3166-2 state codes (e.g., DE-BE, DE-BB) when regional."
+          - name: _ingested_at
+            description: "UTC timestamp when the holiday table was refreshed."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."
+
+      - name: airbnb_listings
+        description: "Quarterly Inside Airbnb Berlin property catalog with direct/indirect PII columns stripped at ingestion under GDPR data minimization."
+        config:
+          meta:
+            upstream_api: "Inside Airbnb Public Data Portal"
+            cadence: "quarterly-manual"
+            gdpr_pii_stripped: true
+        columns:
+          - name: id
+            description: "Unique Inside Airbnb listing identifier."
+          - name: host_id
+            description: "Pseudonymous platform host identifier (personal host name/bio stripped at ingestion)."
+          - name: host_is_superhost
+            description: "Raw flag ('t' or 'f') indicating Superhost status."
+          - name: neighbourhood_cleansed
+            description: "Standardized Berlin sub-district (Ortsteil / Prognoseraum)."
+          - name: neighbourhood_group_cleansed
+            description: "Standardized Berlin administrative borough (Bezirk, e.g., Mitte, Neukölln)."
+          - name: latitude
+            description: "Anonymized WGS84 listing latitude."
+          - name: longitude
+            description: "Anonymized WGS84 listing longitude."
+          - name: property_type
+            description: "Property classification (e.g., Entire rental unit, Private room in condo)."
+          - name: room_type
+            description: "Booking unit type (Entire home/apt, Private room, Shared room, Hotel room)."
+          - name: accommodates
+            description: "Maximum overnight guest capacity used as transient visitor headcount proxy."
+          - name: bedrooms
+            description: "Number of bedrooms in the property."
+          - name: beds
+            description: "Number of beds in the property."
+          - name: price
+            description: "Raw formatted nightly listing price string (cleaned to NUMERIC in staging)."
+          - name: number_of_reviews
+            description: "Cumulative count of guest reviews."
+          - name: review_scores_rating
+            description: "Overall guest review rating score."
+          - name: city_path
+            description: "Inside Airbnb geographic hierarchy path (germany/be/berlin)."
+          - name: snapshot_date
+            description: "Date the Inside Airbnb snapshot was scraped."
+          - name: _ingested_at
+            description: "UTC timestamp when the snapshot was streamed into GCS Iceberg."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."
+
+      - name: airbnb_calendar
+        description: "Forward daily availability and nightly pricing schedule for Berlin listings (truncated to 180-day horizon)."
+        config:
+          meta:
+            upstream_api: "Inside Airbnb Public Data Portal"
+            cadence: "quarterly-manual"
+        columns:
+          - name: listing_id
+            description: "Foreign key referencing airbnb_listings.id."
+          - name: date
+            description: "Future stay calendar date."
+          - name: available
+            description: "Availability status ('f' = booked/unavailable, 't' = open)."
+          - name: price
+            description: "Raw formatted nightly price string for that specific calendar date."
+          - name: minimum_nights
+            description: "Minimum required stay length in nights."
+          - name: city_path
+            description: "Inside Airbnb geographic hierarchy path."
+          - name: _ingested_at
+            description: "UTC timestamp when the calendar snapshot was streamed into GCS Iceberg."
+          - name: _pipeline_run_id
+            description: "Airflow logical run identifier that produced this row."
+          - name: _source_record_key
+            description: "Stable hash of the source natural key used to deduplicate repeat loads."
+          - name: _contract_version
+            description: "Version of the ingestion contract validated for this row."

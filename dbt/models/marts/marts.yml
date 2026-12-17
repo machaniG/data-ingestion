@@ -1,0 +1,51 @@
+#dim geo zone and metricflow_time_spine marts
+version: 2
+
+models:
+  - name: metricflow_time_spine
+    description: "Conformed daily calendar spine powering time-series aggregations in the dbt Semantic Layer."
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        description: "Calendar date at daily granularity."
+        granularity: day
+
+  - name: dim_geo_zones
+    description: "Conformed spatial dimension mapping Berlin districts to primary Autobahn logistics corridors."
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "data-engineering"
+        pii: false
+        sla_tier: "tier-1"
+    columns:
+      - name: geo_zone_sk
+        data_type: string
+        description: "Surrogate primary key uniquely identifying each Berlin district zone."
+        data_tests: 
+          - not_null
+          - unique
+      - name: district
+        data_type: string
+        description: "Official Berlin administrative borough (Bezirk)."
+        data_tests: 
+          - not_null
+          - unique
+      - name: primary_autobahn_corridor
+        data_type: string
+        description: "Primary federal highway feeding the district (e.g., A100, A113, A115, A10)."
+        data_tests: 
+          - not_null
+      - name: logistics_zone
+        data_type: string
+        description: "Operational logistics sector classification (e.g., South Ring / Ludwigsfelde A10 Feeder)."
+        data_tests: 
+          - not_null
+      - name: centroid_lat
+        data_type: float64
+        description: "Mean WGS84 latitude of active short-term rental supply in the district."
+      - name: centroid_lon
+        data_type: float64
+        description: "Mean WGS84 longitude of active short-term rental supply in the district."

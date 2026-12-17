@@ -1,0 +1,11 @@
+urban_surge_analytics:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: analytics_marts
+      location: europe-west3
+      threads: 4
+      job_execution_timeout_seconds: 300

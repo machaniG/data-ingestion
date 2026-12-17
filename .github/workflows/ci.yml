@@ -1,0 +1,50 @@
+# Runs Ruff, ingestion tests, and Airflow DAG integrity tests on PRs.
+# Keeps Airflow and its Google provider compatible with the Python version used in CI.
+name: CI - Lint, Test & Validate DAGs
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Airflow with Python 3.11 constraints
+        run: |
+          pip install "apache-airflow==2.10.5" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+
+      - name: Install ingestion package
+        run: |
+          pip install -e . \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+
+      - name: Install pytest and Google provider
+        run: |
+          pip install "apache-airflow-providers-google>=10.20.0" "pytest>=8.0.0" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.10.5/constraints-3.11.txt"
+
+      - name: Install Ruff
+        run: pip install "ruff>=0.6.0"
+
+      - name: Keep Airflow-constrained dlt import compatible
+        run: pip install "setuptools<81"
+
+      - name: Run Ruff Linter
+        run: ruff check cli.py ingestion dags tests
+
+      - name: Run Pytest (Unit & DAG Integrity Tests)
+        env:
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+          AIRFLOW__CORE__UNIT_TEST_MODE: "True"
+        run: pytest -v

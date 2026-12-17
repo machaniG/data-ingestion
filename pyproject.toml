@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "urban-surge-lakehouse"
+version = "0.1.0"
+description = "Cloud-native marketplace demand & logistics routing lakehouse"
+requires-python = ">=3.11"
+dependencies = [
+    "dlt[gs,pyiceberg]>=1.4.0",
+    "google-cloud-storage>=2.0.0",
+    "pydantic>=2.0.0",
+    "PyYAML>=6.0.0",
+    "requests>=2.32.0",
+    "urllib3>=2.0.0",
+]
+
+[project.optional-dependencies]
+iceberg = [
+    "SQLAlchemy>=2.0.18",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+    "dbt-bigquery>=1.8.0",
+    "apache-airflow-providers-google>=10.20.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["ingestion*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

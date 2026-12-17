@@ -1,0 +1,65 @@
+# Operational Level Agreements (OLAs) and engineering standards enforced by ingestion/ package (http_client.py, telemetry.py, dlt contracts)
+# validation, schema_evolution, retries, idempotency, incremental_loading, monitoring
+
+policy_id: GOV-003
+title: Ingestion Quality, Resilience & Freshness SLA Policy
+owner: data_engineering
+
+validation:
+  record_level:
+    action: quarantine
+    description: Invalid individual records are isolated without failing the entire ingestion batch.
+  structural:
+    action: fail_batch
+    description: Missing required fields or incompatible schema changes cause ingestion to fail.
+  quarantine_threshold:
+    max_percentage: 5.0
+    min_sample_size: 20
+    action: fail_batch
+
+schema_evolution:
+  contract_version: "1.0.0"
+  additive_columns: allow
+  removed_required_columns: fail
+  incompatible_type_changes: fail
+  require_contract_version: true
+
+retries:
+  max_attempts: 3
+  backoff_strategy: exponential
+  retry_on:
+    - timeout
+    - rate_limit
+    - server_error
+
+idempotency:
+  enabled: true
+  strategy: source_record_key
+  source_record_keys:
+    live_traffic_flow: [checkpoint_id, observed_at]
+    hourly_weather: [zone_id, timestamp]
+    autobahn_events: [event_id, road_id, event_type, snapshot_date]
+    public_holidays: [date, countryCode, counties]
+    airbnb_listings: [id]
+    airbnb_calendar: [listing_id, date]
+
+incremental_loading:
+  use_source_watermark: true
+  preserve_ingestion_timestamp: true
+
+monitoring:
+  record_every_run: true
+  track_accepted_rows: true
+  track_rejected_rows: true
+  track_execution_duration: true
+
+freshness_slas:
+  - dataset: live_traffic_flow
+    warn_after_hours: 2
+    error_after_hours: 4
+  - dataset: hourly_weather
+    warn_after_hours: 2
+    error_after_hours: 6
+  - dataset: autobahn_events
+    warn_after_hours: 26
+    error_after_hours: 48

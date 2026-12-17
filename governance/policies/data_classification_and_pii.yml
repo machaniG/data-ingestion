@@ -1,0 +1,48 @@
+#Access principles
+# Defines who should be allowed to access different classes of information.
+# actual IAM permissions should be implemented in GCP/OpenMetadata, not merely described in this file.
+# PII and privacy rules: Defines what constitutes personal data and the platform's treatment requirements.
+
+
+#1. Classification (public, internal, confidential, restricted): Labels what sensitivity level a dataset has.
+#2. Access Principles: Automatically dictates who is allowed to read a dataset based on that classification label (so you don't have to write separate access rules for every single table).
+#3. PII & Privacy Rules: Defines how sensitive fields must be stripped, sanitized, or generalized so data moves safely from restricted down to public or internal.
+# covered: privacy (apply_allowlist, strip_unnecessary_pii, sanitize_quarantine_payloads)
+
+policy_id: GOV-001
+title: Data Classification, Access Control & Privacy Policy
+owner: data_governance_lead
+regulatory_framework: GDPR Article 5(1)(c) - Data Minimization
+
+classifications:
+  - level: public
+    description: Non-sensitive external datasets intended for unrestricted internal analytical use.
+    access_principle: all_authorized_users
+  - level: internal
+    description: Operational telemetry, pipeline run metrics, and internal warehouse models.
+    access_principle: project_members
+  - level: confidential
+    description: Proprietary pricing, surge indices, and routing optimization outputs.
+    access_principle: approved_users
+  - level: restricted
+    description: Direct/indirect PII or raw rejected payloads requiring sanitization and strict IAM.
+    access_principle: explicitly_authorized_users
+
+privacy_rules:
+  - rule_id: PII-001
+    name: exclude_unnecessary_owner_information
+    scope: airbnb_listings
+    description: Scraped host names, bios, and profile URLs are excluded at the ingestion boundary via allow-list filtering.
+    enforcement_module: ingestion/validation/pii_sanitizer.py
+
+  - rule_id: PII-002
+    name: sanitize_quarantine_payloads
+    scope: ingestion_quarantine
+    description: Rejected records routed to the Dead-Letter Queue must be stripped of PII fields prior to persistence.
+    enforcement_module: ingestion/monitoring/telemetry.py
+
+  - rule_id: PII-003
+    name: geographic_generalization
+    scope: marts
+    description: Gold marts aggregate exact property coordinates to Berlin administrative districts (Bezirk) before publication.
+    enforcement_module: dbt/models/marts/

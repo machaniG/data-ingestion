@@ -5,9 +5,13 @@ WORKDIR /app/dbt
 COPY dbt/ ./
 
 RUN pip install --no-cache-dir "dbt-core>=1.8.0,<1.13.0" "dbt-bigquery>=1.8.0,<1.13.0" \
+    "google-cloud-storage>=2.0.0" \
     && GCP_PROJECT_ID=build-placeholder dbt deps --project-dir /app/dbt --profiles-dir /app/dbt \
     && GCP_PROJECT_ID=build-placeholder dbt parse --project-dir /app/dbt --profiles-dir /app/dbt --no-partial-parse
 
+COPY scripts/run_dbt.sh /usr/local/bin/run-dbt
+COPY scripts/upload_dbt_artifacts.py /app/upload_dbt_artifacts.py
+
 ENV DBT_PROFILES_DIR=/app/dbt
 
-ENTRYPOINT ["dbt"]
+ENTRYPOINT ["/bin/sh", "/usr/local/bin/run-dbt"]

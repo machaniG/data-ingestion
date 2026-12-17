@@ -1,0 +1,20 @@
+# ownership.yml — Data ownership
+# Defines responsibility for data domains and assets.
+# For a portfolio project, these can be logical roles
+policy_id: GOV-004
+title: Domain Ownership & Enterprise Business Glossary
+owner: data_governance_lead
+
+domains:
+  - name: mobility
+    steward: mobility_data_steward
+    assets: [live_traffic_flow, autobahn_events, fct_corridor_routing]
+  - name: environment
+    steward: environment_data_steward
+    assets: [hourly_weather, public_holidays]
+  - name: accommodation
+    steward: accommodation_data_steward
+    assets: [airbnb_listings, airbnb_calendar, fct_district_supply_snapshot, fct_zone_demand_forecast]
+  - name: platform_operations
+    steward: data_engineering
+    assets: [ingestion_runs, ingestion_quarantine, dim_geo_zones]

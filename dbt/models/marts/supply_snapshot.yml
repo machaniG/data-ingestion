@@ -1,0 +1,104 @@
+version: 2
+
+models:
+  - name: fct_district_supply_snapshot
+    description: "Quarterly baseline short-term rental supply capacity and nightly listing value across Berlin districts."
+    config:
+      contract:
+        enforced: true
+      meta:
+        owner: "marketplace-supply-data"
+        pii: false
+        sla_tier: "tier-2"
+    columns:
+      - name: district
+        data_type: string
+        description: "Berlin administrative borough (Bezirk) foreign key to dim_geo_zones."
+        data_tests: 
+          - not_null
+      - name: snapshot_date
+        data_type: date
+        description: "Date of the Inside Airbnb supply snapshot."
+        data_tests: 
+          - not_null
+      - name: total_active_listings
+        data_type: int64
+        description: "Total count of active short-term rental properties in the district."
+      - name: total_visitor_bed_capacity
+        data_type: int64
+        description: "Maximum overnight guest bed capacity across all active listings in the district."
+      - name: total_listed_nightly_eur
+        data_type: numeric(38, 9)
+        description: "Sum of nightly listing rates in EUR used to compute weighted average district prices."
+
+# governed semantic metrics
+semantic_models:
+  - name: district_supply_snapshot_sm
+    model: ref('fct_district_supply_snapshot')
+    defaults:
+      agg_time_dimension: snapshot_date
+    entities:
+      - name: district_supply_snapshot
+        type: primary
+        expr: "CONCAT(district, '|', CAST(snapshot_date AS STRING))"
+    dimensions:
+      - name: snapshot_date
+        type: time
+        expr: snapshot_date
+        type_params:
+          time_granularity: day
+      - name: district
+        type: categorical
+        expr: district
+    measures:
+      - name: active_listings_count
+        agg: sum
+        expr: total_active_listings
+      - name: visitor_bed_capacity
+        agg: sum
+        expr: total_visitor_bed_capacity
+      - name: listed_nightly_eur_sum
+        agg: sum
+        expr: total_listed_nightly_eur
+
+metrics:
+  - name: total_active_listings
+    label: "Total Active Short-Term Listings"
+    description: "Total active rental properties available per Berlin district."
+    type: simple
+    type_params:
+      measure: active_listings_count
+    config:
+      meta:
+        owner: "marketplace-supply-data"
+        certified: true
+
+  - name: total_visitor_bed_capacity
+    label: "Total Visitor Bed Capacity"
+    description: "Maximum overnight guest bed capacity across Berlin districts."
+    type: simple
+    type_params:
+      measure: visitor_bed_capacity
+    config:
+      meta:
+        owner: "marketplace-supply-data"
+        certified: true
+
+  - name: total_listed_nightly_eur
+    label: "Total Listed Nightly Value (EUR)"
+    description: "Sum of nightly listing rates in EUR."
+    type: simple
+    type_params:
+      measure: listed_nightly_eur_sum
+
+  - name: avg_district_nightly_eur
+    label: "Average Nightly Listing Rate (EUR)"
+    description: "Weighted average nightly listing price in EUR across selected districts."
+    type: ratio
+    type_params:
+      numerator: total_listed_nightly_eur
+      denominator: total_active_listings
+    config:
+      meta:
+        owner: "marketplace-supply-data"
+        certified: true

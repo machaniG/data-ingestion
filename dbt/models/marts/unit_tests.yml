@@ -1,0 +1,25 @@
+unit_tests:
+  - name: test_reroute_triggers_on_high_surge_and_moderate_congestion
+    model: fct_corridor_routing
+    given:
+      - input: ref('stg_traffic')
+        rows:
+          - { checkpoint_id: "mitte_alex", district: "Mitte", observed_hour: "2026-12-14 18:00:00", current_speed_kmph: 30, free_flow_speed_kmph: 40, delay_minutes: 3.5, congestion_ratio: 0.25, is_road_closed: false }
+          - { checkpoint_id: "pankow_north", district: "Pankow", observed_hour: "2026-12-14 18:00:00", current_speed_kmph: 30, free_flow_speed_kmph: 40, delay_minutes: 3.5, congestion_ratio: 0.25, is_road_closed: false }
+      - input: ref('dim_geo_zones')
+        rows:
+          - { district: "Mitte", primary_autobahn_corridor: "A100" }
+          - { district: "Pankow", primary_autobahn_corridor: "A114" }
+      - input: ref('int_autobahn_daily_disruptions')
+        rows: []
+      - input: ref('fct_zone_demand_forecast')
+        rows:
+          - { district: "Mitte", forecast_hour: "2026-12-14 18:00:00", surge_tier: "HIGH", order_surge_index: 3200.0 }
+          - { district: "Pankow", forecast_hour: "2026-12-14 18:00:00", surge_tier: "LOW", order_surge_index: 450.0 }
+    overrides:
+      macros:
+        is_incremental: false
+    expect:
+      rows:
+        - { checkpoint_id: "mitte_alex", reroute_recommended: true }
+        - { checkpoint_id: "pankow_north", reroute_recommended: false }

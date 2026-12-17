@@ -1,0 +1,48 @@
+name: "urban_surge_analytics"
+version: "1.0.0"
+config-version: 2
+
+profile: "urban_surge_analytics"
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  urban_surge_analytics:
+    +persist_docs:
+      relation: true # Pushes model description -> BigQuery table description
+      columns: true # Pushes column descriptions -> BigQuery column descriptions
+    staging:
+      +schema: staging
+      +materialized: view          # Zero BigQuery storage cost; reads GCS Iceberg in-place
+      stg_traffic:
+        +tags: ["hourly"]
+      stg_weather:
+        +tags: ["hourly"]
+      stg_autobahn:
+        +tags: ["daily"]
+      stg_holidays:
+        +tags: ["static"]
+      stg_airbnb_listing:
+        +tags: ["static"]
+      stg_airbnb_calendar:
+        +tags: ["static"]
+
+    marts:
+      +schema: analytics_marts
+      +on_schema_change: fail      # Strict schema governance
+      dim_geo_zones:
+        +materialized: table
+        +tags: ["static"]
+      fct_zone_demand_forecast:
+        +materialized: incremental
+        +incremental_strategy: merge
+        +tags: ["static", "hourly"]
+      fct_corridor_routing:
+        +materialized: incremental
+        +incremental_strategy: merge
+        +tags: ["hourly", "daily"]
+
+  elementary:
+    +schema: elementary
+    +tags: ["observability"]
