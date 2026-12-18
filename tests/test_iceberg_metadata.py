@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from dags import iceberg_metadata
+from ingestion.monitoring import iceberg_metadata
 
 
 class FakeGCSHook:
@@ -114,7 +114,6 @@ def test_refresh_archives_metadata_and_updates_each_bigquery_table():
         gcs_bucket="data-bucket",
         archive_bucket="governance-bucket",
         location="europe-west3",
-        gcp_conn_id="google_cloud_default",
         run_id="scheduled__2026-12-16T09:00:00+00:00",
         try_number="1",
         gcs_hook=gcs_hook,
@@ -171,7 +170,6 @@ def test_refresh_rejects_non_iceberg_bigquery_table():
             gcs_bucket="data-bucket",
             archive_bucket="governance-bucket",
             location="europe-west3",
-            gcp_conn_id="google_cloud_default",
             run_id="manual__2026-12-16T09:00:00+00:00",
             try_number="1",
             gcs_hook=gcs_hook,

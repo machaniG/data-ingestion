@@ -30,11 +30,12 @@ jobs:
       GAR_REPOSITORY: ${{ vars.GAR_REPOSITORY }}
       CLOUD_RUN_REGION: ${{ vars.CLOUD_RUN_REGION || 'europe-west3' }}
       CLOUD_RUN_INGESTION_JOB: ${{ vars.CLOUD_RUN_INGESTION_JOB || 'urban-surge-ingest' }}
+      CLOUD_RUN_METADATA_REFRESH_JOB: ${{ vars.CLOUD_RUN_METADATA_REFRESH_JOB || 'urban-surge-metadata-refresh' }}
       CLOUD_RUN_DBT_JOB: ${{ vars.CLOUD_RUN_DBT_JOB || 'urban-surge-dbt' }}
       CLOUD_RUN_OPENMETADATA_JOB: ${{ vars.CLOUD_RUN_OPENMETADATA_JOB || 'urban-surge-openmetadata' }}
       IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
@@ -50,18 +51,22 @@ jobs:
           test -n "$GCP_DEPLOY_SERVICE_ACCOUNT" || { echo "Set repository secret GCP_DEPLOY_SERVICE_ACCOUNT" >&2; exit 1; }
 
       - id: auth
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@v3
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Verify Cloud Run Jobs exist
         run: |
           gcloud run jobs describe "$CLOUD_RUN_INGESTION_JOB" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$CLOUD_RUN_REGION" \
+            --quiet
+          gcloud run jobs describe "$CLOUD_RUN_METADATA_REFRESH_JOB" \
             --project "$GCP_PROJECT_ID" \
             --region "$CLOUD_RUN_REGION" \
             --quiet
@@ -98,6 +103,11 @@ jobs:
       - name: Update Cloud Run Jobs
         run: |
           gcloud run jobs update "$CLOUD_RUN_INGESTION_JOB" \
+            --image "$INGESTION_IMAGE" \
+            --project "$GCP_PROJECT_ID" \
+            --region "$CLOUD_RUN_REGION" \
+            --quiet
+          gcloud run jobs update "$CLOUD_RUN_METADATA_REFRESH_JOB" \
             --image "$INGESTION_IMAGE" \
             --project "$GCP_PROJECT_ID" \
             --region "$CLOUD_RUN_REGION" \

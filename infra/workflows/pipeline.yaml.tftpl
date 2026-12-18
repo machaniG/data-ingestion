@@ -1,0 +1,66 @@
+main:
+  params: [args]
+  steps:
+    - initialize:
+        assign:
+          - run_id: $${sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID")}
+          - watermark: $${sys.now()}
+    - choose_pipeline:
+        switch:
+          - condition: $${args.pipeline == "hourly"}
+            next: configure_hourly
+          - condition: $${args.pipeline == "daily"}
+            next: configure_daily
+          - condition: true
+            next: invalid_pipeline
+    - configure_hourly:
+        assign:
+          - ingestion_args: ["--targets", "traffic", "weather", "--past-days", "1", "--run-id", "$${run_id}", "--watermark", "$${watermark}"]
+          - dbt_args: ["build", "--select", "tag:hourly+"]
+        next: run_ingestion
+    - configure_daily:
+        assign:
+          - ingestion_args: ["--targets", "autobahn", "--run-id", "$${run_id}", "--watermark", "$${watermark}"]
+          - dbt_args: ["build", "--select", "tag:daily+"]
+        next: run_ingestion
+    - invalid_pipeline:
+        raise: "args.pipeline must be hourly or daily"
+    - run_ingestion:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: projects/${project_id}/locations/${region}/jobs/${ingestion_job_name}
+          body:
+            overrides:
+              containerOverrides:
+                - args: $${ingestion_args}
+        connector_params:
+          timeout: 7200
+    - refresh_iceberg_metadata:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: projects/${project_id}/locations/${region}/jobs/${metadata_refresh_job_name}
+          body:
+            overrides:
+              containerOverrides:
+                - args:
+                    - "--run-id"
+                    - $${run_id}
+                    - "--try-number"
+                    - "1"
+        connector_params:
+          timeout: 7200
+    - run_dbt:
+        call: googleapis.run.v2.projects.locations.jobs.run
+        args:
+          name: projects/${project_id}/locations/${region}/jobs/${dbt_job_name}
+          body:
+            overrides:
+              containerOverrides:
+                - args: $${dbt_args}
+                  env:
+                    - name: DBT_ARTIFACTS_PREFIX
+                      value: $${"openmetadata/dbt/" + run_id + "/"}
+        connector_params:
+          timeout: 7200
+    - complete:
+        return: $${run_id}

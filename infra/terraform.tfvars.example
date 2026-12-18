@@ -1,0 +1,10 @@
+project_id                    = "your-gcp-project-id"
+region                        = "europe-west3"
+artifact_registry_location    = "europe-west3"
+artifact_registry_repository  = "urban-surge"
+airflow_service_account_email = null
+airflow_host                  = ""
+openmetadata_host             = ""
+openmetadata_dbt_sync_enabled = false
+enable_schedules              = false
+github_repo                   = "machaniG/data-ingestion"

@@ -82,10 +82,19 @@ def test_dbt_jobs_run_after_ingestion(dag_bag):
         )
         metadata_task = dag.get_task("refresh_iceberg_metadata")
         dbt_task = next(task for task in dag.tasks if task.task_id.startswith("cloud_run_dbt"))
+        openmetadata_gate = dag.get_task("openmetadata_sync_enabled")
         openmetadata_task = dag.get_task("cloud_run_sync_openmetadata")
         assert metadata_task.task_id in ingestion_task.downstream_task_ids
         assert dbt_task.task_id in metadata_task.downstream_task_ids
-        assert openmetadata_task.task_id in dbt_task.downstream_task_ids
+        assert metadata_task.job_name == "urban-surge-metadata-refresh"
+        assert metadata_task.overrides["container_overrides"][0]["args"] == [
+            "--run-id",
+            "{{ run_id }}",
+            "--try-number",
+            "{{ ti.try_number }}",
+        ]
+        assert openmetadata_gate.task_id in dbt_task.downstream_task_ids
+        assert openmetadata_task.task_id in openmetadata_gate.downstream_task_ids
         assert openmetadata_task.job_name == "urban-surge-openmetadata"
         assert dbt_task.overrides["container_overrides"][0]["env"] == [
             {
@@ -93,6 +102,20 @@ def test_dbt_jobs_run_after_ingestion(dag_bag):
                 "value": "openmetadata/dbt/{{ run_id }}/",
             }
         ]
+
+
+def test_openmetadata_sync_gate_requires_explicit_true(monkeypatch):
+    from iceberg_metadata import openmetadata_sync_enabled
+
+    monkeypatch.delenv("OPENMETADATA_SYNC_ENABLED", raising=False)
+    assert openmetadata_sync_enabled() is False
+
+    monkeypatch.setenv("OPENMETADATA_SYNC_ENABLED", "true")
+    assert openmetadata_sync_enabled() is True
+
+    monkeypatch.setenv("OPENMETADATA_SYNC_ENABLED", "sometimes")
+    with pytest.raises(ValueError, match="OPENMETADATA_SYNC_ENABLED"):
+        openmetadata_sync_enabled()
         assert openmetadata_task.overrides["container_overrides"][0]["env"] == [
             {
                 "name": "DBT_ARTIFACTS_PREFIX",

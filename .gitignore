@@ -24,6 +24,17 @@ build/
 dist/
 *.egg-info/
 
+# Terraform local state, cache, and machine-specific variable files
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+crash.log
+crash.*.log
+
 # Test, lint, and coverage caches
 .pytest_cache/
 .ruff_cache/
