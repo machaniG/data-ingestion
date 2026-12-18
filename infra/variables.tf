@@ -120,3 +120,24 @@ variable "scheduler_time_zone" {
   type        = string
   default     = "Etc/UTC"
 }
+
+variable "billing_account_id" {
+  description = "ID of the existing Cloud Billing account linked to this project."
+  type        = string
+}
+
+variable "alert_email" {
+  description = "Email address that should receive billing budget alerts."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@]+@[^@]+\\.[^@]+$", var.alert_email))
+    error_message = "alert_email must be a valid email address."
+  }
+}
+
+variable "monthly_budget_eur" {
+  description = "Monthly alert threshold in whole EUR; this does not cap or stop spending."
+  type        = string
+  default     = "100"
+}

@@ -26,12 +26,23 @@ data "google_project" "current" {
   project_id = var.project_id
 }
 
+resource "google_project_service_identity" "workflows" {
+  provider = google-beta
+  project  = var.project_id
+  service  = "workflows.googleapis.com"
+
+  depends_on = [
+    google_project_service.apis["serviceusage.googleapis.com"],
+    google_project_service.apis["workflows.googleapis.com"],
+  ]
+}
+
 resource "google_service_account_iam_member" "workflows_service_agent_user" {
   service_account_id = google_service_account.workflow_runner.name
   role               = "roles/iam.serviceAccountUser"
-  member             = "serviceAccount:service-${data.google_project.current.number}@gcp-sa-workflows.iam.gserviceaccount.com"
+  member             = google_project_service_identity.workflows.member
 
-  depends_on = [google_project_service.apis["workflows.googleapis.com"]]
+  depends_on = [google_project_service_identity.workflows]
 }
 
 resource "google_workflows_workflow" "pipeline" {

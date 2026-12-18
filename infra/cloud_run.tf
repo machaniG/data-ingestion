@@ -11,12 +11,24 @@ locals {
   image_base = "${var.artifact_registry_location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repo.repository_id}"
 }
 
-resource "google_cloud_run_v2_job" "ingestion" {
+resource "google_project_service_identity" "cloud_run" {
+  provider = google-beta
   project  = var.project_id
-  name     = var.ingestion_job_name
-  location = var.region
+  service  = "run.googleapis.com"
 
-  depends_on = [google_project_service.apis["run.googleapis.com"]]
+  depends_on = [
+    google_project_service.apis["serviceusage.googleapis.com"],
+    google_project_service.apis["run.googleapis.com"],
+  ]
+}
+
+resource "google_cloud_run_v2_job" "ingestion" {
+  project             = var.project_id
+  name                = var.ingestion_job_name
+  location            = var.region
+  deletion_protection = false
+
+  depends_on = [google_project_service_identity.cloud_run]
 
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image]
@@ -66,11 +78,12 @@ resource "google_cloud_run_v2_job" "ingestion" {
 }
 
 resource "google_cloud_run_v2_job" "dbt" {
-  project  = var.project_id
-  name     = var.dbt_job_name
-  location = var.region
+  project             = var.project_id
+  name                = var.dbt_job_name
+  location            = var.region
+  deletion_protection = false
 
-  depends_on = [google_project_service.apis["run.googleapis.com"]]
+  depends_on = [google_project_service_identity.cloud_run]
 
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image]
@@ -107,11 +120,12 @@ resource "google_cloud_run_v2_job" "dbt" {
 }
 
 resource "google_cloud_run_v2_job" "metadata_refresh" {
-  project  = var.project_id
-  name     = var.metadata_refresh_job_name
-  location = var.region
+  project             = var.project_id
+  name                = var.metadata_refresh_job_name
+  location            = var.region
+  deletion_protection = false
 
-  depends_on = [google_project_service.apis["run.googleapis.com"]]
+  depends_on = [google_project_service_identity.cloud_run]
 
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image]
@@ -157,11 +171,12 @@ resource "google_cloud_run_v2_job" "metadata_refresh" {
 }
 
 resource "google_cloud_run_v2_job" "openmetadata" {
-  project  = var.project_id
-  name     = var.openmetadata_job_name
-  location = var.region
+  project             = var.project_id
+  name                = var.openmetadata_job_name
+  location            = var.region
+  deletion_protection = false
 
-  depends_on = [google_project_service.apis["run.googleapis.com"]]
+  depends_on = [google_project_service_identity.cloud_run]
 
   lifecycle {
     ignore_changes = [template[0].template[0].containers[0].image]
@@ -219,12 +234,16 @@ resource "google_cloud_run_v2_job" "openmetadata" {
             value = env.value
           }
         }
-        env {
-          name = "OPENMETADATA_JWT_TOKEN"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.openmetadata_jwt.secret_id
-              version = "latest"
+        dynamic "env" {
+          for_each = var.openmetadata_host == "" ? [] : [google_secret_manager_secret.openmetadata_jwt.secret_id]
+
+          content {
+            name = "OPENMETADATA_JWT_TOKEN"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
             }
           }
         }

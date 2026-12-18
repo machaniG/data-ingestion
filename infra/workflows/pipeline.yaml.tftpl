@@ -4,7 +4,7 @@ main:
     - initialize:
         assign:
           - run_id: $${sys.get_env("GOOGLE_CLOUD_WORKFLOW_EXECUTION_ID")}
-          - watermark: $${sys.now()}
+          - watermark: $${time.format(sys.now())}
     - choose_pipeline:
         switch:
           - condition: $${args.pipeline == "hourly"}
@@ -33,8 +33,8 @@ main:
             overrides:
               containerOverrides:
                 - args: $${ingestion_args}
-        connector_params:
-          timeout: 7200
+          connector_params:
+            timeout: 7200
     - refresh_iceberg_metadata:
         call: googleapis.run.v2.projects.locations.jobs.run
         args:
@@ -47,8 +47,8 @@ main:
                     - $${run_id}
                     - "--try-number"
                     - "1"
-        connector_params:
-          timeout: 7200
+          connector_params:
+            timeout: 7200
     - run_dbt:
         call: googleapis.run.v2.projects.locations.jobs.run
         args:
@@ -60,7 +60,7 @@ main:
                   env:
                     - name: DBT_ARTIFACTS_PREFIX
                       value: $${"openmetadata/dbt/" + run_id + "/"}
-        connector_params:
-          timeout: 7200
+          connector_params:
+            timeout: 7200
     - complete:
         return: $${run_id}
