@@ -1,0 +1,7 @@
+dlt[gs,pyiceberg]>=1.4.0
+google-api-python-client>=2.0.0
+google-cloud-bigquery>=3.0.0
+SQLAlchemy>=2.0.18
+pydantic>=2.0.0
+requests>=2.32.0
+urllib3>=2.0.0

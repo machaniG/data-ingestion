@@ -116,9 +116,3 @@ def test_openmetadata_sync_gate_requires_explicit_true(monkeypatch):
     monkeypatch.setenv("OPENMETADATA_SYNC_ENABLED", "sometimes")
     with pytest.raises(ValueError, match="OPENMETADATA_SYNC_ENABLED"):
         openmetadata_sync_enabled()
-        assert openmetadata_task.overrides["container_overrides"][0]["env"] == [
-            {
-                "name": "DBT_ARTIFACTS_PREFIX",
-                "value": "openmetadata/dbt/{{ run_id }}/",
-            }
-        ]
