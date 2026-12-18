@@ -9,6 +9,8 @@ description = "Cloud-native marketplace demand & logistics routing lakehouse"
 requires-python = ">=3.11"
 dependencies = [
     "dlt[gs,pyiceberg]>=1.4.0",
+    "google-api-python-client>=2.0.0",
+    "google-cloud-bigquery>=3.0.0",
     "google-cloud-storage>=2.0.0",
     "pydantic>=2.0.0",
     "PyYAML>=6.0.0",
