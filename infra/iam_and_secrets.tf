@@ -178,6 +178,25 @@ resource "google_bigquery_connection_iam_member" "metadata_refresh_connection_us
   member        = "serviceAccount:${google_service_account.metadata_refresh.email}"
 }
 
+resource "google_project_iam_custom_role" "metadata_refresh_connection_delegate" {
+  project     = var.project_id
+  role_id     = "metadataRefreshConnectionDelegate"
+  title       = "Metadata Refresh BigQuery Connection Delegate"
+  description = "Allows creating authorized external tables with the configured BigQuery connection."
+  permissions = ["bigquery.connections.delegate"]
+  stage       = "BETA"
+
+  depends_on = [google_project_service.apis["iam.googleapis.com"]]
+}
+
+resource "google_bigquery_connection_iam_member" "metadata_refresh_connection_delegate" {
+  project       = var.project_id
+  location      = google_bigquery_connection.gcs_lakehouse_conn.location
+  connection_id = google_bigquery_connection.gcs_lakehouse_conn.connection_id
+  role          = google_project_iam_custom_role.metadata_refresh_connection_delegate.name
+  member        = "serviceAccount:${google_service_account.metadata_refresh.email}"
+}
+
 resource "google_project_iam_member" "openmetadata_bigquery_job_user" {
   project = var.project_id
   role    = "roles/bigquery.jobUser"

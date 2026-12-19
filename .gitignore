@@ -30,6 +30,7 @@ dist/
 *.tfstate.*
 *.tfvars
 *.tfvars.json
+*.tfvars.example
 !*.tfvars.example
 !*.tfvars.json.example
 crash.log
