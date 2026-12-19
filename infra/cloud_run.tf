@@ -165,6 +165,10 @@ resource "google_cloud_run_v2_job" "metadata_refresh" {
           name  = "CLOUD_RUN_REGION"
           value = var.region
         }
+        env {
+          name  = "BIGQUERY_CONNECTION_ID"
+          value = google_bigquery_connection.gcs_lakehouse_conn.connection_id
+        }
       }
     }
   }

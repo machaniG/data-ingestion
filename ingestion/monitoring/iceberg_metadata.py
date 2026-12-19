@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 ICEBERG_DATASET_PREFIX = "raw_context"
 BIGQUERY_DATASET = "raw_external"
+BIGQUERY_CONNECTION_ID = "urban-surge-gcs"
 ARCHIVE_PREFIX = "iceberg_metadata"
 ICEBERG_TABLES = (
     "live_traffic_flow",
@@ -82,6 +83,7 @@ def refresh_iceberg_metadata(
     location: str,
     run_id: str,
     try_number: str | int,
+    bigquery_connection_id: str = BIGQUERY_CONNECTION_ID,
     gcs_hook: Any | None = None,
     bigquery_hook: Any | None = None,
     bigquery_service: Any | None = None,
@@ -127,13 +129,22 @@ def refresh_iceberg_metadata(
         project_id=project_id,
         location=location,
     )
+    existing_table_ids = {
+        table.table_id
+        for table in bigquery_client.list_tables(f"{project_id}.{BIGQUERY_DATASET}")
+    }
     attempt_id = uuid.uuid4().hex
     archive_records = []
 
     for table_name in ICEBERG_TABLES:
         metadata_prefix = f"{ICEBERG_DATASET_PREFIX}/{table_name}/metadata/"
         object_names = gcs_hook.list(bucket_name=gcs_bucket, prefix=metadata_prefix)
-        metadata_object = latest_metadata_object(object_names, metadata_prefix)
+        try:
+            metadata_object = latest_metadata_object(object_names, metadata_prefix)
+        except FileNotFoundError:
+            logger.info("Skipping %s; no Iceberg metadata exists yet", table_name)
+            continue
+
         metadata_content = gcs_hook.download(
             bucket_name=gcs_bucket,
             object_name=metadata_object,
@@ -171,33 +182,49 @@ def refresh_iceberg_metadata(
         )
 
         table_id = f"{project_id}.{BIGQUERY_DATASET}.{table_name}"
-        table = bigquery_client.get_table(table_id)
-        external_config = table.external_data_configuration
-        source_format = (
-            external_config.source_format.upper()
-            if external_config and external_config.source_format
-            else ""
-        )
-        if source_format != "ICEBERG":
-            raise ValueError(f"BigQuery table {table_id} is not an Iceberg external table")
-
-        if list(external_config.source_uris or []) != [source_uri]:
-            bigquery_service.tables().patch(
-                projectId=project_id,
-                datasetId=BIGQUERY_DATASET,
-                tableId=table_name,
-                body={
-                    "externalDataConfiguration": {
-                        "sourceFormat": "ICEBERG",
-                        "sourceUris": [source_uri],
-                    },
-                    "schema": None,
-                },
-                autodetect_schema=True,
-            ).execute()
-            logger.info("Updated BigQuery metadata for %s to %s", table_id, source_uri)
+        if table_name not in existing_table_ids:
+            connection = f"{project_id}.{location}.{bigquery_connection_id}"
+            query = f"""
+                CREATE OR REPLACE EXTERNAL TABLE `{table_id}`
+                WITH CONNECTION `{connection}`
+                OPTIONS (
+                    format = 'ICEBERG',
+                    uris = [{json.dumps(source_uri)}]
+                )
+            """
+            bigquery_client.query(query).result()
+            existing_table_ids.add(table_name)
+            logger.info("Created BigQuery Iceberg table %s from %s", table_id, source_uri)
         else:
-            logger.info("BigQuery metadata is already current for %s", table_id)
+            table = bigquery_client.get_table(table_id)
+            external_config = table.external_data_configuration
+            source_format = (
+                external_config.source_format.upper()
+                if external_config and external_config.source_format
+                else ""
+            )
+            if source_format != "ICEBERG":
+                raise ValueError(
+                    f"BigQuery table {table_id} is not an Iceberg external table"
+                )
+
+            if list(external_config.source_uris or []) != [source_uri]:
+                bigquery_service.tables().patch(
+                    projectId=project_id,
+                    datasetId=BIGQUERY_DATASET,
+                    tableId=table_name,
+                    body={
+                        "externalDataConfiguration": {
+                            "sourceFormat": "ICEBERG",
+                            "sourceUris": [source_uri],
+                        },
+                        "schema": None,
+                    },
+                    autodetect_schema=True,
+                ).execute()
+                logger.info("Updated BigQuery metadata for %s to %s", table_id, source_uri)
+            else:
+                logger.info("BigQuery metadata is already current for %s", table_id)
 
         archive_records.append(
             {
@@ -209,6 +236,11 @@ def refresh_iceberg_metadata(
                     metadata_document.get("current-snapshot-id", "")
                 ),
             }
+        )
+
+    if not archive_records:
+        raise FileNotFoundError(
+            f"No Iceberg metadata found under gs://{gcs_bucket}/{ICEBERG_DATASET_PREFIX}/"
         )
 
     manifest = {
@@ -264,6 +296,9 @@ def main(argv: list[str] | None = None) -> None:
         location=_required_environment_variable("CLOUD_RUN_REGION"),
         run_id=args.run_id,
         try_number=args.try_number,
+        bigquery_connection_id=_required_environment_variable(
+            "BIGQUERY_CONNECTION_ID"
+        ),
     )
 
 

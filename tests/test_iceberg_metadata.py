@@ -41,14 +41,36 @@ class FakeTable:
 
 
 class FakeBigQueryClient:
-    def __init__(self, source_format="ICEBERG"):
+    def __init__(self, source_format="ICEBERG", missing_tables=None):
         self.tables = {}
         self.source_format = source_format
+        missing_table_names = {
+            table_id.rsplit(".", 1)[-1] for table_id in (missing_tables or set())
+        }
+        self.table_ids = set(iceberg_metadata.ICEBERG_TABLES) - missing_table_names
+        self.queries = []
+
+    def list_tables(self, dataset_id):
+        return [FakeTableListItem(table_id) for table_id in sorted(self.table_ids)]
 
     def get_table(self, table_id):
         return self.tables.setdefault(
             table_id, FakeTable(source_format=self.source_format)
         )
+
+    def query(self, query):
+        self.queries.append(query)
+        return FakeQueryJob()
+
+
+class FakeTableListItem:
+    def __init__(self, table_id):
+        self.table_id = table_id
+
+
+class FakeQueryJob:
+    def result(self):
+        return None
 
 
 class FakeBigQueryService:
@@ -87,6 +109,13 @@ class FakeBigQueryHook:
 
     def get_credentials(self):
         return self.credentials
+
+
+class FakePartialGCSHook(FakeGCSHook):
+    def list(self, bucket_name, prefix):
+        if prefix == "raw_context/autobahn_events/metadata/":
+            return []
+        return super().list(bucket_name, prefix)
 
 
 def test_latest_metadata_object_uses_latest_json_and_ignores_archives():
@@ -176,6 +205,38 @@ def test_refresh_rejects_non_iceberg_bigquery_table():
             bigquery_hook=FakeBigQueryHook(bq_client, credentials=object()),
             bigquery_service=bq_service,
         )
+
+
+def test_refresh_creates_missing_tables_and_skips_tables_without_metadata():
+    missing_table = "project.raw_external.live_traffic_flow"
+    gcs_hook = FakePartialGCSHook()
+    bq_client = FakeBigQueryClient(missing_tables={missing_table})
+    bq_service = FakeBigQueryService(bq_client)
+
+    iceberg_metadata.refresh_iceberg_metadata(
+        project_id="project",
+        gcs_bucket="data-bucket",
+        archive_bucket="governance-bucket",
+        location="europe-west3",
+        run_id="hourly-run",
+        try_number=1,
+        gcs_hook=gcs_hook,
+        bigquery_hook=FakeBigQueryHook(bq_client, credentials=object()),
+        bigquery_service=bq_service,
+    )
+
+    assert len(bq_client.queries) == 1
+    assert "CREATE OR REPLACE EXTERNAL TABLE `project.raw_external.live_traffic_flow`" in (
+        bq_client.queries[0]
+    )
+    assert "WITH CONNECTION `project.europe-west3.urban-surge-gcs`" in (
+        bq_client.queries[0]
+    )
+    assert "gs://data-bucket/raw_context/live_traffic_flow/metadata/00002.metadata.json" in (
+        bq_client.queries[0]
+    )
+    assert len(bq_service.patch_requests) == len(iceberg_metadata.ICEBERG_TABLES) - 2
+    assert len(gcs_hook.uploads) == len(iceberg_metadata.ICEBERG_TABLES)
 
 
 def test_missing_metadata_fails_explicitly():

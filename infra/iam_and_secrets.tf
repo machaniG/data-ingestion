@@ -91,6 +91,12 @@ resource "google_storage_bucket_iam_member" "ingestion_lakehouse_admin" {
   member = "serviceAccount:${google_service_account.ingestion.email}"
 }
 
+resource "google_storage_bucket_iam_member" "ingestion_lakehouse_bucket_viewer" {
+  bucket = google_storage_bucket.lakehouse_raw.name
+  role   = "roles/storage.bucketViewer"
+  member = "serviceAccount:${google_service_account.ingestion.email}"
+}
+
 resource "google_storage_bucket_iam_member" "ingestion_archive_creator" {
   bucket = google_storage_bucket.governance_archive.name
   role   = "roles/storage.objectCreator"
@@ -247,8 +253,16 @@ resource "google_cloud_run_v2_job_iam_member" "workflow_job_invoker" {
   project  = var.project_id
   location = var.region
   name     = each.value
-  role     = "roles/run.invoker"
+  role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.workflow_runner.email}"
+
+  lifecycle {
+    replace_triggered_by = [
+      google_cloud_run_v2_job.ingestion.uid,
+      google_cloud_run_v2_job.metadata_refresh.uid,
+      google_cloud_run_v2_job.dbt.uid,
+    ]
+  }
 }
 
 resource "google_project_iam_member" "scheduler_workflow_invoker" {
