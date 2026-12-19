@@ -149,11 +149,11 @@ sources:
         columns:
           - name: date
             description: "Calendar date of the public holiday."
-          - name: localName
+          - name: local_name
             description: "Official German name of the holiday (e.g., Tag der Deutschen Einheit)."
           - name: name
             description: "English name of the public holiday."
-          - name: countryCode
+          - name: country_code
             description: "ISO 3166-1 alpha-2 country code (DE)."
           - name: global
             description: "Boolean flag indicating whether the holiday applies nationwide across all German states."
