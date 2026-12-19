@@ -83,7 +83,7 @@ def urban_surge_hourly():
         overrides={
             "container_overrides": [
                 {
-                    "args": ["build", "--select", "tag:hourly+"],
+                    "args": ["build", "--select", "+tag:hourly+"],
                     "env": [
                         {
                             "name": "DBT_ARTIFACTS_PREFIX",

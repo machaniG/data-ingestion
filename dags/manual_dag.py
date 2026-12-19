@@ -79,7 +79,7 @@ def urban_surge_manual_context():
         overrides={
             "container_overrides": [
                 {
-                    "args": ["build", "--select", "tag:static+"],
+                    "args": ["build", "--select", "+tag:static"],
                     "env": [
                         {
                             "name": "DBT_ARTIFACTS_PREFIX",

@@ -37,7 +37,7 @@ models:
       fct_zone_demand_forecast:
         +materialized: incremental
         +incremental_strategy: merge
-        +tags: ["static", "hourly"]
+        +tags: ["hourly"]
       fct_corridor_routing:
         +materialized: incremental
         +incremental_strategy: merge

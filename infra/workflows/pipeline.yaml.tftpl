@@ -7,24 +7,31 @@ main:
           - watermark: $${time.format(sys.now())}
     - choose_pipeline:
         switch:
+          - condition: $${args.pipeline == "bootstrap"}
+            next: configure_bootstrap
           - condition: $${args.pipeline == "hourly"}
             next: configure_hourly
           - condition: $${args.pipeline == "daily"}
             next: configure_daily
           - condition: true
             next: invalid_pipeline
+    - configure_bootstrap:
+        assign:
+          - ingestion_args: ["--targets", "holidays", "airbnb_listings", "airbnb_calendar", "autobahn", "traffic", "weather", "--past-days", "1", "--run-id", "$${run_id}", "--watermark", "$${watermark}"]
+          - dbt_args: ["build", "--select", "+tag:static"]
+        next: run_ingestion
     - configure_hourly:
         assign:
           - ingestion_args: ["--targets", "traffic", "weather", "--past-days", "1", "--run-id", "$${run_id}", "--watermark", "$${watermark}"]
-          - dbt_args: ["build", "--select", "tag:hourly+"]
+          - dbt_args: ["build", "--select", "+tag:hourly+"]
         next: run_ingestion
     - configure_daily:
         assign:
           - ingestion_args: ["--targets", "autobahn", "--run-id", "$${run_id}", "--watermark", "$${watermark}"]
-          - dbt_args: ["build", "--select", "tag:daily+"]
+          - dbt_args: ["build", "--select", "+tag:daily+"]
         next: run_ingestion
     - invalid_pipeline:
-        raise: "args.pipeline must be hourly or daily"
+        raise: "args.pipeline must be bootstrap, hourly, or daily"
     - run_ingestion:
         call: googleapis.run.v2.projects.locations.jobs.run
         args:

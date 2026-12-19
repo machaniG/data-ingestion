@@ -81,7 +81,7 @@ def urban_surge_autobahn_daily():
         overrides={
             "container_overrides": [
                 {
-                    "args": ["build", "--select", "tag:daily+"],
+                    "args": ["build", "--select", "+tag:daily+"],
                     "env": [
                         {
                             "name": "DBT_ARTIFACTS_PREFIX",

@@ -76,12 +76,21 @@ def test_ingestion_jobs_use_expected_targets(dag_bag):
 
 
 def test_dbt_jobs_run_after_ingestion(dag_bag):
+    expected_dbt_args = {
+        "urban_surge_hourly": ["build", "--select", "+tag:hourly+"],
+        "urban_surge_autobahn_daily": ["build", "--select", "+tag:daily+"],
+        "urban_surge_manual_context": ["build", "--select", "+tag:static"],
+    }
+
     for dag in dag_bag.dags.values():
         ingestion_task = next(
             task for task in dag.tasks if task.task_id.startswith("cloud_run_ingest")
         )
         metadata_task = dag.get_task("refresh_iceberg_metadata")
         dbt_task = next(task for task in dag.tasks if task.task_id.startswith("cloud_run_dbt"))
+        assert dbt_task.overrides["container_overrides"][0]["args"] == expected_dbt_args[
+            dag.dag_id
+        ]
         openmetadata_gate = dag.get_task("openmetadata_sync_enabled")
         openmetadata_task = dag.get_task("cloud_run_sync_openmetadata")
         assert metadata_task.task_id in ingestion_task.downstream_task_ids
