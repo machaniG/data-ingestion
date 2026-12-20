@@ -19,7 +19,7 @@ models:
               count: 1
           config:
             tags: ["observability"]
-      - elementary.column_anomalies:
+      - elementary.all_columns_anomalies:
           arguments:
             column_anomalies:
               - null_count
