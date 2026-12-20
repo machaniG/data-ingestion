@@ -63,33 +63,33 @@ resource "google_bigquery_dataset" "raw_external" {
   depends_on = [google_project_service.apis["bigquery.googleapis.com"]]
 }
 
-resource "google_bigquery_dataset" "analytics_marts" {
+resource "google_bigquery_dataset" "urbanpulse_analytics_marts" {
   project    = var.project_id
-  dataset_id = "analytics_marts"
+  dataset_id = "urbanpulse_analytics_marts"
   location   = var.region
 
   depends_on = [google_project_service.apis["bigquery.googleapis.com"]]
 }
 
-resource "google_bigquery_dataset" "analytics_marts_staging" {
+resource "google_bigquery_dataset" "urbanpulse_staging" {
   project    = var.project_id
-  dataset_id = "analytics_marts_staging"
+  dataset_id = "urbanpulse_staging"
   location   = var.region
 
   depends_on = [google_project_service.apis["bigquery.googleapis.com"]]
 }
 
-resource "google_bigquery_dataset" "analytics_marts_analytics_marts" {
+resource "google_bigquery_dataset" "urbanpulse_intermediate" {
   project    = var.project_id
-  dataset_id = "analytics_marts_analytics_marts"
+  dataset_id = "urbanpulse_intermediate"
   location   = var.region
 
   depends_on = [google_project_service.apis["bigquery.googleapis.com"]]
 }
 
-resource "google_bigquery_dataset" "analytics_marts_elementary" {
+resource "google_bigquery_dataset" "urbanpulse_elementary" {
   project    = var.project_id
-  dataset_id = "analytics_marts_elementary"
+  dataset_id = "urbanpulse_elementary"
   location   = var.region
 
   depends_on = [google_project_service.apis["bigquery.googleapis.com"]]

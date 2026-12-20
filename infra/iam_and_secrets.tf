@@ -1,9 +1,9 @@
 locals {
   dbt_output_datasets = {
-    intermediate = google_bigquery_dataset.analytics_marts.dataset_id
-    staging      = google_bigquery_dataset.analytics_marts_staging.dataset_id
-    marts        = google_bigquery_dataset.analytics_marts_analytics_marts.dataset_id
-    elementary   = google_bigquery_dataset.analytics_marts_elementary.dataset_id
+    intermediate = google_bigquery_dataset.urbanpulse_intermediate.dataset_id
+    staging      = google_bigquery_dataset.urbanpulse_staging.dataset_id
+    marts        = google_bigquery_dataset.urbanpulse_analytics_marts.dataset_id
+    elementary   = google_bigquery_dataset.urbanpulse_elementary.dataset_id
   }
 
   metadata_visible_datasets = merge(

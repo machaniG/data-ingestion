@@ -15,7 +15,7 @@ models:
       relation: true # Pushes model description -> BigQuery table description
       columns: true # Pushes column descriptions -> BigQuery column descriptions
     staging:
-      +schema: staging
+      +schema: urbanpulse_staging
       +materialized: view          # Zero BigQuery storage cost; reads GCS Iceberg in-place
       stg_traffic:
         +tags: ["hourly"]
@@ -31,7 +31,7 @@ models:
         +tags: ["static"]
 
     marts:
-      +schema: analytics_marts
+      +schema: urbanpulse_analytics_marts
       +on_schema_change: fail      # Strict schema governance
       dim_geo_zones:
         +materialized: table
@@ -46,5 +46,5 @@ models:
         +tags: ["hourly", "daily"]
 
   elementary:
-    +schema: elementary
+    +schema: urbanpulse_elementary
     +tags: ["observability"]
