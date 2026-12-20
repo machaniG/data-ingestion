@@ -5,6 +5,8 @@ config-version: 2
 profile: "urban_surge_analytics"
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
 test-paths: ["tests"]
 
 models:

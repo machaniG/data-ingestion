@@ -13,7 +13,7 @@ models:
     data_tests:
       - elementary.volume_anomalies:
           arguments:
-            timestamp_column: observed_hour
+            timestamp_column: forecast_hour
             time_bucket:
               period: hour
               count: 1
@@ -24,7 +24,7 @@ models:
             column_anomalies:
               - null_count
               - average
-            timestamp_column: observed_hour
+            timestamp_column: forecast_hour
           config:
             tags: ["observability"]
     columns:
