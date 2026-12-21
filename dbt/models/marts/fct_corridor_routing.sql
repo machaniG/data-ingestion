@@ -27,7 +27,7 @@ SELECT
     d.order_surge_index,
     -- Trigger dynamic re-route when high demand meets severe congestion or corridor closure
     COALESCE(
-        t.is_roade_closed
+        t.is_road_closed
         OR COALESCE(t.congestion_ratio, 0.0) >= 0.40
         OR COALESCE(a.active_highway_closures, 0) > 0
         OR (d.surge_tier IN ('HIGH', 'CRITICAL') AND COALESCE(t.congestion_ratio, 0.0) >= 0.25),
