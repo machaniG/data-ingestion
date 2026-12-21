@@ -18,7 +18,9 @@ models:
             time_bucket:
               period: hour
               count: 1
+          min_training_set_size: 4
           config:
+            severity: warn
             tags: ["observability"]
       - elementary.all_columns_anomalies:
           arguments:

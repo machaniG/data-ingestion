@@ -26,12 +26,14 @@ SELECT
     d.surge_tier AS district_demand_tier,
     d.order_surge_index,
     -- Trigger dynamic re-route when high demand meets severe congestion or corridor closure
-    (
-        t.is_road_closed
-        OR t.congestion_ratio >= 0.40
+    COALESCE(
+        t.is_roade_closed
+        OR COALESCE(t.congestion_ratio, 0.0) >= 0.40
         OR COALESCE(a.active_highway_closures, 0) > 0
-        OR (d.surge_tier IN ('HIGH', 'CRITICAL') AND t.congestion_ratio >= 0.25)
+        OR (d.surge_tier IN ('HIGH', 'CRITICAL') AND COALESCE(t.congestion_ratio, 0.0) >= 0.25),
+        FALSE
     ) AS reroute_recommended
+    
 FROM {{ ref('stg_traffic') }} t
 LEFT JOIN {{ ref('dim_geo_zones') }} z
     ON t.district = z.district
