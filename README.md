@@ -25,8 +25,11 @@ Last-mile delivery marketplaces face a constant two-sided operational tension:
 ## Key Architectural & FinOps Trade-Offs
 
 • **Zero-Copy Storage (GCS Iceberg + BigLake):** Raw data lands as **Apache Iceberg** tables in GCS (europe-west3 Frankfurt for EU data residency) and is queried via BigQuery External Tables—eliminating raw warehouse storage costs while preserving ACID transactions, MERGE upserts, and schema evolution.
+
 • **Decoupled Control & Compute Planes:** Airflow acts strictly as the control plane (CloudRunExecuteJobOperator), delegating heavy Python streaming and dbt execution to ephemeral **GCP Cloud Run Jobs** that scale to zero ($0.00 when idle).
+
 • **Cadence-Aligned Ingestion:** Polling frequencies match upstream data velocity—hourly for live traffic and weather, daily (06:15 UTC) for Autobahn roadworks, and manual triggers (schedule=None) for quarterly Inside Airbnb snapshots and annual holidays.
+
 • **Memory-Safe Streaming:** Multi-million-row gzipped CSVs (Inside Airbnb) are streamed line-by-line over HTTP directly into PyArrow/Iceberg without loading files into worker RAM.
 
 
@@ -73,3 +76,11 @@ The project has three complementary metadata layers:
 | Source contracts | Incoming data structure and validity | `ingestion/validation/contracts.py` |
 | Operational metadata | Runs, metrics, quarantine records | `ingestion/monitoring/` and the governance bucket |
 | Analytical metadata | Business meaning of facts, dimensions, and marts | `dbt/models/` |
+
+----
+
+## Orchestration
+
+The Airflow DAGs are in the repo and can be run locally with the Astro CLI.
+
+Production runs on Cloud Run jobs plus a scheduler, because a managed Airflow service costs more than this workload justifies.
