@@ -139,5 +139,5 @@ variable "alert_email" {
 variable "monthly_budget_eur" {
   description = "Monthly alert threshold in whole EUR; this does not cap or stop spending."
   type        = string
-  default     = "100"
+  default     = "10"
 }
