@@ -2,7 +2,7 @@
 
 ## Overview
 
-A cloud-native, GDPR-compliant **Data Lakehouse & Governed Semantic Layer built on Google Cloud Platform (europe-west3)** that bridges **hyper-local delivery demand forecasting with real-time urban corridor routing.** The platform combines scheduled visitor occupancy, weather friction, and public holidays with live urban traffic speeds and Autobahn closures to trigger dynamic courier re-routing alerts.
+A cloud-native, GDPR-compliant **Data Lakehouse & Governed Semantic Layer built on Google Cloud Platform that pulls and combines AirBnB scheduled visitor occupancy, hourly weather forecasts, public holidays with live urban traffic speeds and daily Autobahn closures to trigger dynamic courier re-routing alerts.
 
 
 ## Business Problem 
